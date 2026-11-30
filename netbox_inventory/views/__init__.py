@@ -4,6 +4,7 @@ from .asset_create import *
 from .asset_decommission import *
 from .asset_reassign import *
 from .asset_replace import *
+from .asset_resync import *
 from .auditflow import *
 from .auditflowpage import *
 from .auditflowpageassignments import *

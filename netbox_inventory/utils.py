@@ -1,4 +1,4 @@
-from django.core.exceptions import ImproperlyConfigured
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db.models import Q
 from django.db.models.signals import pre_save
 
@@ -124,6 +124,48 @@ def asset_set_new_hw(asset, hw):
             hw_save = True
     if hw_save:
         hw.save()
+
+
+def sync_asset_identifiers_to_hw(asset):
+    """
+    Copy asset_tag and serial (and nothing else) from an asset onto the hardware
+    it is attached to. Unlike asset_set_new_hw() this never touches the hardware's
+    type/manufacturer/part number, and it runs regardless of the
+    `sync_hardware_serial_asset_tag` setting because it is an explicit user action.
+
+    Returns the list of hardware fields that changed (empty if already in sync).
+    Raises ValidationError if the asset tag is already used by other hardware of
+    the same kind (asset_tag is unique on Device/Module/InventoryItem/Rack).
+    """
+    hw = asset.hardware
+    if hw is None:
+        raise ValidationError('Asset is not attached to any hardware.')
+
+    new_asset_tag = asset.asset_tag or None
+    new_serial = asset.serial or ''
+    changed = []
+    if hw.asset_tag != new_asset_tag:
+        changed.append('asset_tag')
+    if hw.serial != new_serial:
+        changed.append('serial')
+    if not changed:
+        return changed
+
+    if 'asset_tag' in changed and new_asset_tag:
+        conflict = type(hw).objects.filter(asset_tag=new_asset_tag).exclude(pk=hw.pk).first()
+        if conflict:
+            raise ValidationError(
+                f'Asset tag {new_asset_tag} is already used by {hw._meta.verbose_name} {conflict} '
+                f'(ID {conflict.pk}). Clear it there first.'
+            )
+
+    hw.snapshot()
+    hw.asset_tag = new_asset_tag
+    hw.serial = new_serial
+    # The prevent_update_serial_asset_tag signal compares hw to the asset, which
+    # now match, so it does not need disconnecting here.
+    hw.save()
+    return changed
 
 
 def prepare_asset_for_storage(asset, storage_location, status=None):

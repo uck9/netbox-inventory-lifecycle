@@ -82,6 +82,41 @@
           {% endif %}
         </table>
       </div>
+      {% with mismatches=object.hardware_identifier_mismatches %}
+      {% if mismatches %}
+      <div class="card border-warning">
+        <h5 class="card-header">
+          <span class="text-warning"><i class="mdi mdi-alert-outline" aria-hidden="true"></i></span>
+          {{ object.get_kind_display }} Out of Sync
+          <div class="card-actions">
+            {# the view re-checks change permission on the specific hardware object #}
+            {% if object.kind == 'device' and perms.dcim.change_device or object.kind == 'module' and perms.dcim.change_module or object.kind == 'inventoryitem' and perms.dcim.change_inventoryitem or object.kind == 'rack' and perms.dcim.change_rack %}
+              <form method="post" action="{% url 'plugins:netbox_inventory:asset_resync_hardware' object.pk %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-warning" title="Copy this asset's asset tag and serial number onto {{ object.hardware }}">
+                  <i class="mdi mdi-sync" aria-hidden="true"></i> Resync to {{ object.get_kind_display }}
+                </button>
+              </form>
+            {% endif %}
+          </div>
+        </h5>
+        <table class="table table-hover attr-table">
+          <tr>
+            <th scope="row"></th>
+            <th>Asset</th>
+            <th>{{ object.hardware|linkify }}</th>
+          </tr>
+          {% for m in mismatches %}
+          <tr>
+            <th scope="row">{{ m.label }}</th>
+            <td class="font-monospace">{{ m.asset|placeholder }}</td>
+            <td class="font-monospace text-warning">{{ m.hardware|placeholder }}</td>
+          </tr>
+          {% endfor %}
+        </table>
+      </div>
+      {% endif %}
+      {% endwith %}
       <div class="card">
         <h5 class="card-header">
           Operational Assignments
