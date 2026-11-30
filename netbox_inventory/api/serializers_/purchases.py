@@ -2,6 +2,7 @@ from rest_framework import serializers
 
 from dcim.api.serializers_.manufacturers import ManufacturerSerializer
 from netbox.api.serializers import PrimaryModelSerializer
+from tenancy.api.serializers import ContactSerializer
 
 from .nested import *
 from netbox_inventory.models import Order, Purchase, Supplier
@@ -36,6 +37,12 @@ class SupplierSerializer(PrimaryModelSerializer):
 
 class PurchaseSerializer(PrimaryModelSerializer):
     supplier = SupplierSerializer(nested=True)
+    contact = ContactSerializer(
+        nested=True,
+        required=False,
+        allow_null=True,
+        default=None,
+    )
     asset_count = serializers.IntegerField(read_only=True)
     order_count = serializers.IntegerField(read_only=True)
 
@@ -53,6 +60,7 @@ class PurchaseSerializer(PrimaryModelSerializer):
             'supplier_reference',
             'status',
             'date',
+            'contact',
             'description',
             'owner',
             'comments',

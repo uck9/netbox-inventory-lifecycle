@@ -48,6 +48,15 @@
             <td>{{ object.date|isodate|placeholder }}</td>
           </tr>
           <tr>
+            <th scope="row">Contact</th>
+            <td>
+              {{ object.contact|linkify|placeholder }}
+              {% if object.contact.email %}
+                <a href="mailto:{{ object.contact.email }}" class="ms-1" title="{{ object.contact.email }}"><i class="mdi mdi-email-outline" aria-hidden="true"></i></a>
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
             <th scope="row">Description</th>
             <td>{{ object.description|placeholder }}</td>
           </tr>

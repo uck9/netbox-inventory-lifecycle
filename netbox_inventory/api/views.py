@@ -174,7 +174,7 @@ class SupplierViewSet(NetBoxModelViewSet):
 
 
 class PurchaseViewSet(NetBoxModelViewSet):
-    queryset = models.Purchase.objects.prefetch_related('tags').annotate(
+    queryset = models.Purchase.objects.select_related('contact').prefetch_related('tags').annotate(
         asset_count=count_related(models.Asset, 'purchase'),
         order_count=count_related(models.Order, 'purchase'),
     )

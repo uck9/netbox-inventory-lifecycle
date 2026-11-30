@@ -559,6 +559,20 @@ class PurchaseBulkEditForm(PrimaryModelBulkEditForm):
         required=False,
         label='Supplier',
     )
+    contact_group = DynamicModelChoiceField(
+        queryset=ContactGroup.objects.all(),
+        required=False,
+        label='Contact Group',
+        help_text='Filter contacts by group',
+    )
+    contact = DynamicModelChoiceField(
+        queryset=Contact.objects.all(),
+        required=False,
+        help_text=Purchase._meta.get_field('contact').help_text,
+        query_params={
+            'group_id': '$contact_group',
+        },
+    )
 
     model = Purchase
     fieldsets = (
@@ -569,10 +583,12 @@ class PurchaseBulkEditForm(PrimaryModelBulkEditForm):
             'description',
             name='General',
         ),
+        FieldSet('contact_group', 'contact', name='Contact'),
     )
     nullable_fields = (
         'date',
         'description',
+        'contact',
     )
 
 

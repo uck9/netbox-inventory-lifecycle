@@ -1039,6 +1039,16 @@ class PurchaseFilterSet(PrimaryModelFilterSet):
         choices=PurchaseStatusChoices,
     )
     date = django_filters.DateFromToRangeFilter()
+    contact_group_id = django_filters.ModelMultipleChoiceFilter(
+        queryset=ContactGroup.objects.all(),
+        field_name='contact__groups',
+        label='Contact Group (ID)',
+    )
+    contact_id = django_filters.ModelMultipleChoiceFilter(
+        queryset=Contact.objects.all(),
+        field_name='contact',
+        label='Contact (ID)',
+    )
 
     class Meta:
         model = Purchase

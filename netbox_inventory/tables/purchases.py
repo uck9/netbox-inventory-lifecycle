@@ -66,6 +66,9 @@ class PurchaseTable(PrimaryModelTable):
         linkify=True,
     )
     status = columns.ChoiceFieldColumn()
+    contact = tables.Column(
+        linkify=True,
+    )
     order_count = columns.LinkedCountColumn(
         viewname='plugins:netbox_inventory:order_list',
         url_params={'purchase_id': 'pk'},
@@ -87,6 +90,7 @@ class PurchaseTable(PrimaryModelTable):
             'supplier',
             'status',
             'date',
+            'contact',
             'description',
             'comments',
             'order_count',
