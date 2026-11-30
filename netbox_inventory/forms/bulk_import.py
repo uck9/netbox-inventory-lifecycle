@@ -492,6 +492,12 @@ class PurchaseImportForm(PrimaryModelImportForm):
         choices=PurchaseStatusChoices,
         help_text='Status of purchase',
     )
+    contact = CSVModelChoiceField(
+        queryset=Contact.objects.all(),
+        to_field_name='name',
+        help_text='Contact responsible for this purchase. It must exist before import.',
+        required=False,
+    )
 
     class Meta:
         model = Purchase
@@ -500,6 +506,7 @@ class PurchaseImportForm(PrimaryModelImportForm):
             'date',
             'status',
             'supplier',
+            'contact',
             'description',
             'owner',
             'comments',

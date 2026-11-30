@@ -604,6 +604,23 @@ class PurchaseFilterForm(PrimaryModelFilterSetForm):
     fieldsets = (
         FieldSet('q', 'filter_id', 'tag', 'owner_id'),
         FieldSet('supplier_id', 'status', 'date_after', 'date_before', name='Purchase'),
+        FieldSet('contact_group_id', 'contact_id', name='Contact'),
+    )
+
+    contact_group_id = DynamicModelMultipleChoiceField(
+        queryset=ContactGroup.objects.all(),
+        required=False,
+        null_option='None',
+        label='Contact Group',
+    )
+    contact_id = DynamicModelMultipleChoiceField(
+        queryset=Contact.objects.all(),
+        required=False,
+        null_option='None',
+        query_params={
+            'group_id': '$contact_group_id',
+        },
+        label='Contact',
     )
 
     supplier_id = DynamicModelMultipleChoiceField(

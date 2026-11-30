@@ -28,7 +28,7 @@ class PurchaseView(generic.ObjectView):
 
 @register_model_view(models.Purchase, 'list', path='', detail=False)
 class PurchaseListView(generic.ObjectListView):
-    queryset = models.Purchase.objects.annotate(
+    queryset = models.Purchase.objects.select_related('contact').annotate(
         asset_count=count_related(models.Asset, 'purchase'),
         order_count=count_related(models.Order, 'purchase'),
     )

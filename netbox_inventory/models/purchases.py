@@ -72,8 +72,16 @@ class Purchase(NamedModel):
         blank=True,
         null=True,
     )
+    contact = models.ForeignKey(
+        help_text='Person responsible for this purchase (e.g. receives asset tagging follow-ups)',
+        to='tenancy.Contact',
+        on_delete=models.PROTECT,
+        related_name='+',
+        blank=True,
+        null=True,
+    )
 
-    clone_fields = ['supplier', 'date', 'status', 'description', 'comments']
+    clone_fields = ['supplier', 'date', 'status', 'contact', 'description', 'comments']
 
     class Meta:
         ordering = ['supplier', 'name']

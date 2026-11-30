@@ -84,6 +84,7 @@ class PurchaseType(NetBoxObjectType):
     supplier: Annotated[
         'SupplierType', strawberry.lazy('netbox_inventory.graphql.types')
     ]
+    contact: Annotated['ContactType', strawberry.lazy('tenancy.graphql.types')] | None
     assets: list[
         Annotated['AssetType', strawberry.lazy('netbox_inventory.graphql.types')]
     ]

@@ -669,12 +669,31 @@ class SupplierForm(PrimaryModelForm):
 
 
 class PurchaseForm(PrimaryModelForm):
+    contact_group = DynamicModelChoiceField(
+        queryset=ContactGroup.objects.all(),
+        required=False,
+        null_option='None',
+        label='Contact Group',
+        help_text='Filter contacts by group',
+        initial_params={
+            'contact': '$contact',
+        },
+    )
+    contact = DynamicModelChoiceField(
+        queryset=Contact.objects.all(),
+        help_text=Purchase._meta.get_field('contact').help_text,
+        required=False,
+        query_params={
+            'group_id': '$contact_group',
+        },
+    )
     comments = CommentField()
 
     fieldsets = (
         FieldSet(
             'supplier', 'name', 'purchase_requisition', 'purchase_order', 'internal_reference', 'supplier_reference', 'status', 'date', 'description', 'tags', name='Purchase'
         ),
+        FieldSet('contact_group', 'contact', name='Contact'),
     )
 
     class Meta:
@@ -688,6 +707,8 @@ class PurchaseForm(PrimaryModelForm):
             'supplier_reference',
             'status',
             'date',
+            'contact_group',
+            'contact',
             'description',
             'comments',
             'tags',
