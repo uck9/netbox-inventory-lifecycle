@@ -25,6 +25,7 @@ urlpatterns = [
     path('assets/', include(get_model_urls('netbox_inventory', 'asset', detail=False))),
     path('assets/<int:pk>/', include(get_model_urls('netbox_inventory', 'asset'))),
     path('assets/<int:pk>/assign/', views.AssetAssignView.as_view(), name='asset_assign'),
+    path('assets/<int:pk>/resync-hardware/', views.AssetResyncHardwareView.as_view(), name='asset_resync_hardware'),
     path('assets/device/create/', views.AssetDeviceCreateView.as_view(), name='asset_device_create'),
     path('assets/module/create/', views.AssetModuleCreateView.as_view(), name='asset_module_create'),
     path('assets/inventory-item/create/', views.AssetInventoryItemCreateView.as_view(), name='asset_inventoryitem_create'),

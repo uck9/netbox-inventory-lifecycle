@@ -612,6 +612,24 @@ class Asset(NamedModel, ImageAttachmentsMixin):
         return self.storage_location
 
     @property
+    def hardware_identifier_mismatches(self):
+        """
+        Asset tag / serial differences between this asset and the hardware it is
+        attached to (the asset is the source of truth). Empty when nothing is
+        attached or both match. Blank values compare the way asset_set_new_hw()
+        writes them: hardware asset_tag None, hardware serial ''.
+        """
+        hw = self.hardware
+        if hw is None:
+            return []
+        mismatches = []
+        if (self.asset_tag or None) != (hw.asset_tag or None):
+            mismatches.append({'label': 'Asset Tag', 'asset': self.asset_tag, 'hardware': hw.asset_tag})
+        if (self.serial or '') != (hw.serial or ''):
+            mismatches.append({'label': 'Serial Number', 'asset': self.serial, 'hardware': hw.serial})
+        return mismatches
+
+    @property
     def installed_at_mismatch(self):
         """
         True when the asset has a resolvable current rollup site that the

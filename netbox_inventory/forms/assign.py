@@ -105,6 +105,8 @@ class AssetDeviceAssignForm(AssetAssignMixin, NetBoxModelForm):
         queryset=Location.objects.all(),
         required=False,
         label="Storage location",
+        query_params={'site_id': '$site'},
+        help_text='Storage location to set on the asset when it is unassigned from the device',
     )
 
     fieldsets = (
@@ -135,6 +137,15 @@ class AssetDeviceAssignForm(AssetAssignMixin, NetBoxModelForm):
             self.add_error(
                 "storage_location",
                 "Storage location is required when unassigning a device."
+            )
+
+        # The dropdown is filtered by the selected site; enforce the same server-side.
+        site = cleaned.get("site")
+        storage_location = cleaned.get("storage_location")
+        if site and storage_location and storage_location.site_id != site.pk:
+            self.add_error(
+                "storage_location",
+                f"Storage location {storage_location} is not at site {site}."
             )
 
         return cleaned
