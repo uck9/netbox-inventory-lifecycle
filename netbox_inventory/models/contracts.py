@@ -315,31 +315,70 @@ class Contract(PrimaryModel):
     def get_status_color(self):
         return ContractStatusChoices.colors.get(self.status)
 
-    def update_status_based_on_dates(self):
+    # Statuses derived from the contract dates. 'renewed' and 'cancelled' are
+    # manual statuses and are never overridden.
+    DATE_MANAGED_STATUSES = ('draft', 'active', 'expired', '')
+
+    def date_derived_status(self, today=None):
+        """
+        Return the status the contract dates imply, or None when the dates
+        don't determine one (e.g. no dates, or started with no end date).
+        """
+        today = today or date.today()
+        if self.end_date and self.end_date < today:
+            return 'expired'
+        if self.start_date and self.end_date and self.start_date <= today <= self.end_date:
+            return 'active'
+        if self.start_date and self.start_date > today:
+            return 'draft'
+        return None
+
+    def _status_conflict_message(self, expected, today):
+        if expected == 'draft':
+            reason = _('the start date ({date}) is in the future').format(date=self.start_date)
+        elif expected == 'expired':
+            reason = _('the end date ({date}) has passed').format(date=self.end_date)
+        else:
+            reason = _('today falls between the start date ({start}) and end date ({end})').format(
+                start=self.start_date, end=self.end_date,
+            )
+        return _(
+            'Status must be "{expected}" because {reason}. Change the dates to use a '
+            'different status, or set the status to Renewed or Cancelled.'
+        ).format(expected=dict(ContractStatusChoices).get(expected, expected), reason=reason)
+
+    def clean(self):
+        super().clean()
+
+        if self.status not in self.DATE_MANAGED_STATUSES:
+            return
+
+        # Only reject a status the user is actively setting. A stale status on
+        # an unchanged contract (e.g. editing only the description of an
+        # 'active' contract whose end date has just passed) is silently
+        # corrected by update_status_based_on_dates() on save instead.
+        if self.pk:
+            stored = type(self).objects.filter(pk=self.pk).values_list('status', flat=True).first()
+            if stored == self.status:
+                return
+
+        today = date.today()
+        expected = self.date_derived_status(today)
+        if expected and expected != self.status:
+            raise ValidationError({'status': self._status_conflict_message(expected, today)})
+
+    def update_status_based_on_dates(self, today=None):
         """
         Update contract status based on current date and contract dates.
         Returns True if status was changed, False otherwise.
         """
-        from datetime import date
-        today = date.today()
-        original_status = self.status
-
-        # Only auto-update if current status allows it
-        # Don't override manually set statuses like 'cancelled' or 'renewed'
-        if self.status in ['draft', 'active', 'expired', '']:
-            if self.end_date and self.end_date < today:
-                # Contract has expired
-                self.status = 'expired'
-            elif self.start_date and self.end_date and self.start_date <= today <= self.end_date:
-                # Contract is currently active
-                if self.status != 'active':
-                    self.status = 'active'
-            elif self.start_date and self.start_date > today:
-                # Contract hasn't started yet
-                if self.status not in ['draft']:
-                    self.status = 'draft'
-
-        return self.status != original_status
+        if self.status not in self.DATE_MANAGED_STATUSES:
+            return False
+        expected = self.date_derived_status(today)
+        if expected and expected != self.status:
+            self.status = expected
+            return True
+        return False
 
 @receiver(pre_save, sender=Contract)
 def auto_update_contract_status(sender, instance, **kwargs):
