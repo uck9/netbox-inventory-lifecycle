@@ -502,6 +502,7 @@ class Asset(NamedModel, ImageAttachmentsMixin):
         'purchase',
         'order',
         'contract',
+        'vendor_ship_date',
         'warranty_start',
         'warranty_end',
         'warranty_type',
