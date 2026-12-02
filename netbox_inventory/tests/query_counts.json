@@ -14,8 +14,8 @@
   "inventoryitemgroup:list_objects_with_permission": 19,
   "inventoryitemtype:api_list_objects": 13,
   "inventoryitemtype:list_objects_with_permission": 20,
-  "purchase:api_list_objects": 13,
-  "purchase:list_objects_with_permission": 20,
+  "purchase:api_list_objects": 14,
+  "purchase:list_objects_with_permission": 29,
   "supplier:api_list_objects": 12,
   "supplier:list_objects_with_permission": 19
 }
