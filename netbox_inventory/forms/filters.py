@@ -518,6 +518,11 @@ class ContractFilterForm(NetBoxModelFilterSetForm):
         selector=True,
         label=_('Vendor'),
     )
+    purchase_id = DynamicModelMultipleChoiceField(
+        queryset=Purchase.objects.all(),
+        required=False,
+        label=_('Purchase'),
+    )
     tag = TagFilterField(model)
 
 
@@ -605,6 +610,7 @@ class PurchaseFilterForm(PrimaryModelFilterSetForm):
         FieldSet('q', 'filter_id', 'tag', 'owner_id'),
         FieldSet('supplier_id', 'status', 'date_after', 'date_before', name='Purchase'),
         FieldSet('contact_group_id', 'contact_id', name='Contact'),
+        FieldSet('contract_id', name='Contracts'),
     )
 
     contact_group_id = DynamicModelMultipleChoiceField(
@@ -627,6 +633,11 @@ class PurchaseFilterForm(PrimaryModelFilterSetForm):
         queryset=Supplier.objects.all(),
         required=False,
         label='Supplier',
+    )
+    contract_id = DynamicModelMultipleChoiceField(
+        queryset=Contract.objects.all(),
+        required=False,
+        label='Contract',
     )
     status = forms.MultipleChoiceField(
         choices=PurchaseStatusChoices,
