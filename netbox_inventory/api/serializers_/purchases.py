@@ -43,6 +43,11 @@ class PurchaseSerializer(PrimaryModelSerializer):
         allow_null=True,
         default=None,
     )
+    contracts = NestedContractSerializer(
+        nested=True,
+        many=True,
+        required=False,
+    )
     asset_count = serializers.IntegerField(read_only=True)
     order_count = serializers.IntegerField(read_only=True)
 
@@ -61,6 +66,7 @@ class PurchaseSerializer(PrimaryModelSerializer):
             'status',
             'date',
             'contact',
+            'contracts',
             'description',
             'owner',
             'comments',

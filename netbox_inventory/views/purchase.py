@@ -23,6 +23,7 @@ class PurchaseView(generic.ObjectView):
         return {
             'asset_count': models.Asset.objects.filter(purchase=instance).count(),
             'order_count': models.Order.objects.filter(purchase=instance).count(),
+            'contract_count': instance.contracts.count(),
         }
 
 
@@ -31,6 +32,7 @@ class PurchaseListView(generic.ObjectListView):
     queryset = models.Purchase.objects.select_related('contact').annotate(
         asset_count=count_related(models.Asset, 'purchase'),
         order_count=count_related(models.Order, 'purchase'),
+        contract_count=count_related(models.Contract, 'purchases'),
     )
     table = tables.PurchaseTable
     filterset = filtersets.PurchaseFilterSet

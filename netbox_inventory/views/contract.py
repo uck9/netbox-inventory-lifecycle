@@ -194,6 +194,11 @@ class ContractListView(ObjectListView):
 class ContractView(ObjectView):
     queryset = models.Contract.objects.all()
 
+    def get_extra_context(self, request, instance):
+        return {
+            'purchase_count': instance.purchases.count(),
+        }
+
 
 @register_model_view(models.Contract, name='assignments')
 class ContractAssignmentsView(ObjectChildrenView):

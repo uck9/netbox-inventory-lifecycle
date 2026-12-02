@@ -79,6 +79,11 @@ class PurchaseTable(PrimaryModelTable):
         url_params={'purchase_id': 'pk'},
         verbose_name='Assets',
     )
+    contract_count = columns.LinkedCountColumn(
+        viewname='plugins:netbox_inventory:contract_list',
+        url_params={'purchase_id': 'pk'},
+        verbose_name='Contracts',
+    )
     tags = columns.TagColumn()
 
     class Meta(NetBoxTable.Meta):
@@ -95,6 +100,7 @@ class PurchaseTable(PrimaryModelTable):
             'comments',
             'order_count',
             'asset_count',
+            'contract_count',
             'tags',
             'created',
             'last_updated',

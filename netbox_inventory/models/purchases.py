@@ -80,6 +80,12 @@ class Purchase(NamedModel):
         blank=True,
         null=True,
     )
+    contracts = models.ManyToManyField(
+        help_text='Contract(s) associated with this purchase',
+        to='netbox_inventory.Contract',
+        related_name='purchases',
+        blank=True,
+    )
 
     clone_fields = ['supplier', 'date', 'status', 'contact', 'description', 'comments']
 
