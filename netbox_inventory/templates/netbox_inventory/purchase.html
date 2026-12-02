@@ -67,6 +67,12 @@
             </td>
           </tr>
           <tr>
+            <th scope="row">Contracts</th>
+            <td>
+              <a href="{% url 'plugins:netbox_inventory:contract_list' %}?purchase_id={{ object.pk }}">{{ contract_count }}</a>
+            </td>
+          </tr>
+          <tr>
             <th scope="row">Assets</th>
             <td>
               <a href="{% url 'plugins:netbox_inventory:asset_list' %}?purchase_id={{ object.pk }}">{{ asset_count }}</a>
@@ -97,6 +103,19 @@
           {% endif %}
         </h5>
         {% htmx_table 'plugins:netbox_inventory:order_list' purchase_id=object.pk %}
+      </div>
+      <div class="card">
+        <h5 class="card-header">
+          Contracts
+          {% if perms.netbox_inventory.change_purchase %}
+            <div class="card-actions">
+              <a href="{% url 'plugins:netbox_inventory:purchase_edit' pk=object.pk %}?return_url={{ object.get_absolute_url }}" class="btn btn-ghost-primary btn-sm">
+                <i class="mdi mdi-pencil" aria-hidden="true"></i> Edit Contracts
+              </a>
+            </div>
+          {% endif %}
+        </h5>
+        {% htmx_table 'plugins:netbox_inventory:contract_list' purchase_id=object.pk %}
       </div>
       <div class="card">
         <h5 class="card-header">
