@@ -38,6 +38,12 @@
               <th>Contract Type</th>
               <td>{{ object.get_contract_type_display }}</td>
             </tr>
+            <tr>
+              <th>Purchases</th>
+              <td>
+                <a href="{% url 'plugins:netbox_inventory:purchase_list' %}?contract_id={{ object.pk }}">{{ purchase_count }}</a>
+              </td>
+            </tr>
           </table>
         </div>
       </div>
@@ -72,6 +78,19 @@
   </div>
   <div class="row">
     <div class="col col-md-12">
+      <div class="card">
+        <h5 class="card-header">
+          Purchases
+          {% if perms.netbox_inventory.change_contract %}
+            <div class="card-actions">
+              <a href="{% url 'plugins:netbox_inventory:contract_edit' pk=object.pk %}?return_url={{ object.get_absolute_url }}" class="btn btn-ghost-primary btn-sm">
+                <i class="mdi mdi-pencil" aria-hidden="true"></i> Edit Purchases
+              </a>
+            </div>
+          {% endif %}
+        </h5>
+        {% htmx_table 'plugins:netbox_inventory:purchase_list' contract_id=object.pk %}
+      </div>
       {% plugin_full_width_page object %}
     </div>
   </div>
