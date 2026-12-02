@@ -687,6 +687,11 @@ class PurchaseForm(PrimaryModelForm):
             'group_id': '$contact_group',
         },
     )
+    contracts = DynamicModelMultipleChoiceField(
+        queryset=Contract.objects.all(),
+        help_text=Purchase._meta.get_field('contracts').help_text,
+        required=False,
+    )
     comments = CommentField()
 
     fieldsets = (
@@ -694,6 +699,7 @@ class PurchaseForm(PrimaryModelForm):
             'supplier', 'name', 'purchase_requisition', 'purchase_order', 'internal_reference', 'supplier_reference', 'status', 'date', 'description', 'tags', name='Purchase'
         ),
         FieldSet('contact_group', 'contact', name='Contact'),
+        FieldSet('contracts', name='Contracts'),
     )
 
     class Meta:
@@ -709,6 +715,7 @@ class PurchaseForm(PrimaryModelForm):
             'date',
             'contact_group',
             'contact',
+            'contracts',
             'description',
             'comments',
             'tags',
