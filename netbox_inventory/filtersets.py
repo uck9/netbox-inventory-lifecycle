@@ -904,8 +904,7 @@ class ContractFilterSet(NetBoxModelFilterSet):
 
     def search(self, queryset, name, value):
         query = Q(
-            Q(name__icontains=value)
-            | Q(contract_id__icontains=value)
+            Q(contract_id__icontains=value)
             | Q(description__icontains=value)
             | Q(vendor__name__icontains=value)
         )
