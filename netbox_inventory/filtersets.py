@@ -881,6 +881,11 @@ class ContractFilterSet(NetBoxModelFilterSet):
         method='filter_asset_id',
         label=_('Asset (ID)'),
     )
+    purchase_id = django_filters.ModelMultipleChoiceFilter(
+        field_name='purchases',
+        queryset=Purchase.objects.all(),
+        label=_('Purchase (ID)'),
+    )
 
     class Meta:
         model = Contract
@@ -1048,6 +1053,11 @@ class PurchaseFilterSet(PrimaryModelFilterSet):
         queryset=Contact.objects.all(),
         field_name='contact',
         label='Contact (ID)',
+    )
+    contract_id = django_filters.ModelMultipleChoiceFilter(
+        field_name='contracts',
+        queryset=Contract.objects.all(),
+        label='Contract (ID)',
     )
 
     class Meta:
