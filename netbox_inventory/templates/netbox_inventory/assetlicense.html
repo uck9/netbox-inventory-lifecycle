@@ -21,6 +21,18 @@
             <td>{{ object.subscription|linkify }}</td>
           </tr>
           <tr>
+            <th scope="row">Bundle</th>
+            <td>{{ object.bundle|linkify|placeholder }}</td>
+          </tr>
+          <tr>
+            <th scope="row">Purchase</th>
+            <td>{{ object.purchase|linkify|placeholder }}</td>
+          </tr>
+          <tr>
+            <th scope="row">Order</th>
+            <td>{{ object.order|linkify|placeholder }}</td>
+          </tr>
+          <tr>
             <th scope="row">License SKU</th>
             <td>{{ object.sku|linkify }}</td>
           </tr>
@@ -35,11 +47,21 @@
         <table class="table table-hover attr-table">
           <tr>
             <th scope="row">Start Date</th>
-            <td>{{ object.start_date|isodate }}</td>
+            <td>
+              {{ object.start_date|isodate|placeholder }}
+              {% if not object.start_date and object.effective_start_date %}
+                <span class="text-muted">(inherited from bundle: {{ object.effective_start_date|isodate }})</span>
+              {% endif %}
+            </td>
           </tr>
           <tr>
             <th scope="row">End Date</th>
-            <td>{{ object.end_date|isodate|placeholder }}</td>
+            <td>
+              {{ object.end_date|isodate|placeholder }}
+              {% if not object.end_date and object.effective_end_date %}
+                <span class="text-muted">(inherited from bundle: {{ object.effective_end_date|isodate }})</span>
+              {% endif %}
+            </td>
           </tr>
           <tr>
             <th scope="row">Status</th>

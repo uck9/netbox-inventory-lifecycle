@@ -8,6 +8,8 @@ from django.utils.translation import gettext_lazy as _
 from dcim.models import Manufacturer
 from netbox.models import NetBoxModel
 
+from .mixins import PurchaseLinkMixin
+
 __all__ = (
     'LicenseSKU',
     'LicenseKindChoices',
@@ -87,7 +89,7 @@ class LicenseSKU(NetBoxModel):
         return reverse('plugins:netbox_inventory:licensesku', args=[self.pk])
 
 
-class Subscription(NetBoxModel):
+class Subscription(NetBoxModel, PurchaseLinkMixin):
     """
     A vendor subscription entitlement container (e.g. a Cisco EA subscription ID,
     or a legacy order-linked subscription ID).  Many AssetLicense records can point
@@ -111,7 +113,10 @@ class Subscription(NetBoxModel):
         blank=True,
         related_name='subscriptions',
         verbose_name=_('Order'),
-        help_text=_('Purchase order this subscription was created under (optional).'),
+        help_text=_(
+            'Order this subscription was created under (optional). If the order isn\'t '
+            'known or doesn\'t apply, link the Purchase directly instead.'
+        ),
     )
     description = models.CharField(
         max_length=200,
@@ -124,7 +129,7 @@ class Subscription(NetBoxModel):
         verbose_name=_('Comments'),
     )
 
-    clone_fields = ('manufacturer', 'order', 'description')
+    clone_fields = ('manufacturer', 'purchase', 'order', 'description')
     prerequisite_models = ('dcim.Manufacturer',)
 
     class Meta:
@@ -145,24 +150,38 @@ class Subscription(NetBoxModel):
     def get_absolute_url(self):
         return reverse('plugins:netbox_inventory:subscription', args=[self.pk])
 
+    def clean(self):
+        super().clean()
+        self.clean_purchase_order()
 
-class LicenseBundle(NetBoxModel):
+
+class LicenseBundle(NetBoxModel, PurchaseLinkMixin):
     """
-    Groups several separately-tracked AssetLicense feature entries on one asset
-    under the single commercial SKU that was actually purchased.
+    Represents a commercial bundle SKU that was actually purchased, used two
+    ways:
 
-    Some vendors (e.g. Palo Alto) sell one bundle SKU per device, but their
-    licensing API reports the purchase back as N separate per-feature license
-    entitlements (Threat Prevention, URL Filtering, WildFire, ...) — each with
-    its own vendor part number, none of which reflects what was actually paid.
-    A LicenseBundle is the priced "parent": create it once (pointing at a
-    LicenseSKU with license_kind=BUNDLE and the real renewal_budget_per_unit),
-    then set AssetLicense.bundle on the relevant already-synced feature rows so
-    reporting can roll up budget at the bundle level instead of pricing (or
-    double-counting) each feature SKU individually.
+    1. Asset-scoped (asset is set) — some vendors (e.g. Palo Alto) sell one
+       bundle SKU per device, but their licensing API reports the purchase
+       back as N separate per-feature license entitlements (Threat
+       Prevention, URL Filtering, WildFire, ...) — each with its own vendor
+       part number, none of which reflects what was actually paid. The
+       bundle is the priced "parent" for that one device: create it once
+       (pointing at a LicenseSKU with license_kind=BUNDLE and the real
+       renewal_budget_per_unit), then set AssetLicense.bundle on the
+       relevant already-synced feature rows on that same asset so reporting
+       rolls up budget at the bundle level instead of pricing (or
+       double-counting) each feature SKU individually.
 
-    Which feature SKUs belong to which bundle varies by purchase/order — there
-    is no fixed, reusable mapping — so this is a per-asset, manually-curated
+    2. Pool-scoped (asset is left blank) — other vendors (e.g. Cisco NCS)
+       sell a quantity of bundle entitlements against a purchase/order with
+       no single device attached (e.g. "50 units of NCS-BASE-BUNDLE on PO
+       X"). `quantity` is the size of the pool; each AssetLicense that sets
+       `bundle` to this record and specifies its own asset + quantity draws
+       down against it. Use consumed_quantity/remaining_quantity to see how
+       much of the pool is still unassigned.
+
+    Which feature SKUs belong to which bundle varies by purchase/order —
+    there is no fixed, reusable mapping — so this is a manually-curated
     grouping rather than a static relationship on LicenseSKU itself.
     """
     asset = models.ForeignKey(
@@ -170,6 +189,13 @@ class LicenseBundle(NetBoxModel):
         on_delete=models.CASCADE,
         related_name='license_bundles',
         verbose_name=_('Asset'),
+        null=True,
+        blank=True,
+        help_text=_(
+            'The device this bundle was purchased for, if purchased per-device '
+            '(e.g. Palo Alto). Leave blank for a quantity pool bought against a '
+            'purchase/order and shared across many assets (e.g. Cisco NCS).'
+        ),
     )
     sku = models.ForeignKey(
         to='netbox_inventory.LicenseSKU',
@@ -185,7 +211,10 @@ class LicenseBundle(NetBoxModel):
         blank=True,
         related_name='license_bundles',
         verbose_name=_('Order'),
-        help_text=_('Purchase order this bundle was bought under (optional).'),
+        help_text=_(
+            'Order this bundle was bought under (optional). If the order isn\'t known or '
+            'doesn\'t apply, link the Purchase directly instead.'
+        ),
     )
     start_date = models.DateField(
         null=True,
@@ -223,9 +252,8 @@ class LicenseBundle(NetBoxModel):
         verbose_name=_('Comments'),
     )
 
-    clone_fields = ('asset', 'sku', 'order', 'start_date', 'end_date', 'quantity')
+    clone_fields = ('asset', 'sku', 'purchase', 'order', 'start_date', 'end_date', 'quantity')
     prerequisite_models = (
-        'netbox_inventory.Asset',
         'netbox_inventory.LicenseSKU',
     )
 
@@ -245,7 +273,8 @@ class LicenseBundle(NetBoxModel):
 
     def __str__(self):
         expires = self.end_date.isoformat() if self.end_date else 'ongoing'
-        return f'{self.asset} – {self.sku.sku} bundle (expires {expires})'
+        scope = self.asset if self.asset_id else 'pool'
+        return f'{scope} – {self.sku.sku} bundle (expires {expires})'
 
     def get_absolute_url(self):
         return reverse('plugins:netbox_inventory:licensebundle', args=[self.pk])
@@ -254,6 +283,30 @@ class LicenseBundle(NetBoxModel):
     # Computed properties (mirror AssetLicense's — same "unknown start
     # means already active" convention)
     # ------------------------------------------------------------------
+
+    @property
+    def is_pool(self) -> bool:
+        """True when this bundle is a quantity pool not tied to one asset."""
+        return self.asset_id is None
+
+    @property
+    def consumed_quantity(self):
+        """
+        Sum of AssetLicense.quantity drawn from this bundle. Only meaningful for a
+        pool (asset is blank) — an asset-scoped bundle's `quantity` describes the
+        bundle itself (usually 1 per device), not a pool being drawn down, so this
+        returns None there rather than a misleading number.
+        """
+        if not self.is_pool:
+            return None
+        return self.asset_licenses.aggregate(total=models.Sum('quantity'))['total'] or 0
+
+    @property
+    def remaining_quantity(self):
+        """Pool units not yet assigned out via AssetLicense. None if not a pool or quantity is unset."""
+        if not self.is_pool or self.quantity is None:
+            return None
+        return self.quantity - self.consumed_quantity
 
     @property
     def is_active(self) -> bool:
@@ -293,6 +346,7 @@ class LicenseBundle(NetBoxModel):
 
     def clean(self):
         super().clean()
+        self.clean_purchase_order()
 
         if self.sku_id and self.sku.license_kind != LicenseKindChoices.BUNDLE:
             raise ValidationError({
@@ -341,14 +395,20 @@ class LicenseBundle(NetBoxModel):
                 })
 
 
-class AssetLicense(NetBoxModel):
+class AssetLicense(NetBoxModel, PurchaseLinkMixin):
     """
     Assignment of a specific LicenseSKU to an Asset for a defined time period,
-    linked to either a Subscription (recurring/entitlement-ID licensing, e.g.
-    Cisco EA) or directly to an Order (one-off/qty-based licensing bought
-    under a PO with no entitlement ID, e.g. traditional Cisco licenses).
-    Multiple AssetLicense records per asset are supported (concurrent or
-    sequential, one per SKU).
+    linked to a Subscription (recurring/entitlement-ID licensing, e.g. Cisco
+    EA), a LicenseBundle pool, and/or directly to a Purchase/Order (one-off or
+    quantity-based licensing bought under a PO with no entitlement ID, e.g.
+    traditional Cisco licenses). Multiple AssetLicense records per asset are
+    supported (concurrent or sequential, one per SKU).
+
+    This is always the per-device consumption record: even when the license
+    comes from a shared Subscription or pool-scoped LicenseBundle, the asset
+    here is what says "this device is using one of those entitlements" — it
+    isn't redundant with the pool's own (optional) asset, which only applies
+    to the asset-scoped LicenseBundle case.
 
     Validation enforces that the asset and license SKU share the same manufacturer,
     and that any linked subscription/order also match that manufacturer.
@@ -376,9 +436,9 @@ class AssetLicense(NetBoxModel):
         null=True,
         blank=True,
         help_text=_(
-            'Purchase order this license was bought under, for licenses with no '
-            'subscription/entitlement ID (e.g. a quantity of Cisco licenses bought '
-            'under a hardware or standalone order).'
+            'Order this license was bought under, for licenses with no subscription/entitlement '
+            'ID (e.g. a quantity of Cisco licenses). If the order isn\'t known or doesn\'t apply, '
+            'link the Purchase directly instead.'
         ),
     )
     sku = models.ForeignKey(
@@ -396,9 +456,10 @@ class AssetLicense(NetBoxModel):
         null=True,
         blank=True,
         help_text=_(
-            'If this feature license was part of a purchased bundle SKU (e.g. one Palo Alto '
-            'device SKU that the vendor reports back as several separate feature licenses), '
-            'link the bundle here so renewal budget is tracked on the bundle, not this SKU.'
+            'If this license is drawn from a LicenseBundle — either an asset-scoped bundle SKU '
+            '(e.g. Palo Alto) or a quantity pool bought under a purchase/order (e.g. Cisco NCS) — '
+            'link it here so renewal budget and pool consumption are tracked on the bundle, not '
+            'this SKU.'
         ),
     )
     start_date = models.DateField(
@@ -450,7 +511,7 @@ class AssetLicense(NetBoxModel):
         verbose_name=_('Comments'),
     )
 
-    clone_fields = ('subscription', 'order', 'sku', 'bundle', 'start_date', 'end_date', 'quantity')
+    clone_fields = ('subscription', 'purchase', 'order', 'sku', 'bundle', 'start_date', 'end_date', 'quantity')
     prerequisite_models = (
         'netbox_inventory.Asset',
         'netbox_inventory.LicenseSKU',
@@ -483,27 +544,53 @@ class AssetLicense(NetBoxModel):
     # ------------------------------------------------------------------
 
     @property
+    def effective_start_date(self):
+        """
+        Start date used for status/reporting: prefer the explicit value on
+        this assignment, falling back to the parent bundle's term when this
+        record hasn't set its own (so pool assignments don't need to repeat
+        dates already set on the bundle).
+        """
+        if self.start_date:
+            return self.start_date
+        if self.bundle_id and self.bundle.start_date:
+            return self.bundle.start_date
+        return None
+
+    @property
+    def effective_end_date(self):
+        if self.end_date:
+            return self.end_date
+        if self.bundle_id and self.bundle.end_date:
+            return self.bundle.end_date
+        return None
+
+    @property
     def is_active(self) -> bool:
         today = date.today()
         # An unknown start date is treated as already active (we're tracking
         # a license that exists today, just haven't back-filled when it began).
-        if self.start_date and self.start_date > today:
+        start = self.effective_start_date
+        end = self.effective_end_date
+        if start and start > today:
             return False
-        if self.end_date and self.end_date < today:
+        if end and end < today:
             return False
         return True
 
     @property
     def is_expired(self) -> bool:
-        if not self.end_date:
+        end = self.effective_end_date
+        if not end:
             return False
-        return self.end_date < date.today()
+        return end < date.today()
 
     @property
     def is_pending(self) -> bool:
-        if not self.start_date:
+        start = self.effective_start_date
+        if not start:
             return False
-        return self.start_date > date.today()
+        return start > date.today()
 
     @property
     def status_label(self) -> str:
@@ -515,9 +602,10 @@ class AssetLicense(NetBoxModel):
 
     @property
     def days_until_expiry(self):
-        if not self.end_date:
+        end = self.effective_end_date
+        if not end:
             return None
-        delta = (self.end_date - date.today()).days
+        delta = (end - date.today()).days
         return max(delta, 0)
 
     # ------------------------------------------------------------------
@@ -526,6 +614,7 @@ class AssetLicense(NetBoxModel):
 
     def clean(self):
         super().clean()
+        self.clean_purchase_order()
 
         # Manufacturer cross-check: asset vendor must match license SKU vendor.
         if self.asset_id and self.sku_id:
@@ -563,10 +652,11 @@ class AssetLicense(NetBoxModel):
                     )
                 })
 
-        # A bundle groups feature licenses on one specific asset — it must be
-        # the same asset, and its bundle SKU must share the feature SKU's manufacturer.
+        # An asset-scoped bundle (Palo Alto case) must match this assignment's asset.
+        # A pool-scoped bundle (bundle.asset is blank, e.g. Cisco NCS) has no asset of
+        # its own to match against — any asset may draw against the pool.
         if self.bundle_id:
-            if self.asset_id and self.bundle.asset_id != self.asset_id:
+            if self.bundle.asset_id and self.asset_id and self.bundle.asset_id != self.asset_id:
                 raise ValidationError({
                     'bundle': _('This bundle belongs to a different asset.'),
                 })

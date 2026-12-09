@@ -24,6 +24,9 @@ class PurchaseView(generic.ObjectView):
             'asset_count': models.Asset.objects.filter(purchase=instance).count(),
             'order_count': models.Order.objects.filter(purchase=instance).count(),
             'contract_count': instance.contracts.count(),
+            'subscription_count': models.Subscription.objects.filter(purchase=instance).count(),
+            'licensebundle_count': models.LicenseBundle.objects.filter(purchase=instance).count(),
+            'assetlicense_count': models.AssetLicense.objects.filter(purchase=instance).count(),
         }
 
 

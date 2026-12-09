@@ -794,6 +794,12 @@ class SubscriptionBulkEditForm(NetBoxModelBulkEditForm):
         selector=True,
         label=_('Manufacturer'),
     )
+    purchase = DynamicModelChoiceField(
+        queryset=Purchase.objects.all(),
+        required=False,
+        selector=True,
+        label=_('Purchase'),
+    )
     order = DynamicModelChoiceField(
         queryset=Order.objects.all(),
         required=False,
@@ -809,9 +815,9 @@ class SubscriptionBulkEditForm(NetBoxModelBulkEditForm):
 
     model = Subscription
     fieldsets = (
-        FieldSet('manufacturer', 'order', 'description'),
+        FieldSet('manufacturer', 'purchase', 'order', 'description'),
     )
-    nullable_fields = ('order', 'description')
+    nullable_fields = ('purchase', 'order', 'description')
 
 
 class LicenseBundleBulkEditForm(NetBoxModelBulkEditForm):
@@ -820,6 +826,12 @@ class LicenseBundleBulkEditForm(NetBoxModelBulkEditForm):
         required=False,
         selector=True,
         label=_('Bundle SKU'),
+    )
+    purchase = DynamicModelChoiceField(
+        queryset=Purchase.objects.all(),
+        required=False,
+        selector=True,
+        label=_('Purchase'),
     )
     order = DynamicModelChoiceField(
         queryset=Order.objects.all(),
@@ -851,9 +863,9 @@ class LicenseBundleBulkEditForm(NetBoxModelBulkEditForm):
 
     model = LicenseBundle
     fieldsets = (
-        FieldSet('sku', 'order', 'start_date', 'end_date', 'quantity', 'do_not_renew'),
+        FieldSet('sku', 'purchase', 'order', 'start_date', 'end_date', 'quantity', 'do_not_renew'),
     )
-    nullable_fields = ('order', 'start_date', 'end_date')
+    nullable_fields = ('purchase', 'order', 'start_date', 'end_date')
 
 
 class AssetLicenseBulkEditForm(NetBoxModelBulkEditForm):
@@ -862,6 +874,12 @@ class AssetLicenseBulkEditForm(NetBoxModelBulkEditForm):
         required=False,
         selector=True,
         label=_('Subscription'),
+    )
+    purchase = DynamicModelChoiceField(
+        queryset=Purchase.objects.all(),
+        required=False,
+        selector=True,
+        label=_('Purchase'),
     )
     order = DynamicModelChoiceField(
         queryset=Order.objects.all(),
@@ -906,7 +924,8 @@ class AssetLicenseBulkEditForm(NetBoxModelBulkEditForm):
     model = AssetLicense
     fieldsets = (
         FieldSet(
-            'subscription', 'order', 'bundle', 'sku', 'start_date', 'end_date', 'quantity', 'do_not_renew',
+            'subscription', 'purchase', 'order', 'bundle', 'sku', 'start_date', 'end_date', 'quantity',
+            'do_not_renew',
         ),
     )
-    nullable_fields = ('subscription', 'order', 'bundle', 'start_date', 'end_date')
+    nullable_fields = ('subscription', 'purchase', 'order', 'bundle', 'start_date', 'end_date')

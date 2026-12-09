@@ -78,6 +78,24 @@
               <a href="{% url 'plugins:netbox_inventory:asset_list' %}?purchase_id={{ object.pk }}">{{ asset_count }}</a>
             </td>
           </tr>
+          <tr>
+            <th scope="row">Subscriptions</th>
+            <td>
+              <a href="{% url 'plugins:netbox_inventory:subscription_list' %}?purchase_id={{ object.pk }}">{{ subscription_count }}</a>
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">License Bundles</th>
+            <td>
+              <a href="{% url 'plugins:netbox_inventory:licensebundle_list' %}?purchase_id={{ object.pk }}">{{ licensebundle_count }}</a>
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Asset Licenses</th>
+            <td>
+              <a href="{% url 'plugins:netbox_inventory:assetlicense_list' %}?purchase_id={{ object.pk }}">{{ assetlicense_count }}</a>
+            </td>
+          </tr>
         </table>
       </div>
       {% include 'inc/panels/tags.html' %}
@@ -116,6 +134,32 @@
           {% endif %}
         </h5>
         {% htmx_table 'plugins:netbox_inventory:contract_list' purchase_id=object.pk %}
+      </div>
+      <div class="card">
+        <h5 class="card-header">
+          Subscriptions
+          {% if perms.netbox_inventory.add_subscription %}
+            <div class="card-actions">
+              <a href="{% url 'plugins:netbox_inventory:subscription_add' %}?purchase={{ object.pk }}&return_url={{ object.get_absolute_url }}" class="btn btn-ghost-primary btn-sm">
+                <i class="mdi mdi-plus-thick" aria-hidden="true"></i> Add a Subscription
+              </a>
+            </div>
+          {% endif %}
+        </h5>
+        {% htmx_table 'plugins:netbox_inventory:subscription_list' purchase_id=object.pk %}
+      </div>
+      <div class="card">
+        <h5 class="card-header">
+          License Bundles
+          {% if perms.netbox_inventory.add_licensebundle %}
+            <div class="card-actions">
+              <a href="{% url 'plugins:netbox_inventory:licensebundle_add' %}?purchase={{ object.pk }}&return_url={{ object.get_absolute_url }}" class="btn btn-ghost-primary btn-sm">
+                <i class="mdi mdi-plus-thick" aria-hidden="true"></i> Add a License Bundle
+              </a>
+            </div>
+          {% endif %}
+        </h5>
+        {% htmx_table 'plugins:netbox_inventory:licensebundle_list' purchase_id=object.pk %}
       </div>
       <div class="card">
         <h5 class="card-header">

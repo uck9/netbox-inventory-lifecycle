@@ -1029,13 +1029,23 @@ class SubscriptionForm(NetBoxModelForm):
         queryset=Manufacturer.objects.all(),
         selector=True,
     )
+    purchase = DynamicModelChoiceField(
+        queryset=Purchase.objects.all(),
+        required=False,
+        selector=True,
+        label=_('Purchase'),
+        help_text=_('Purchase this subscription was bought under (optional).'),
+    )
     order = DynamicModelChoiceField(
         queryset=Order.objects.all(),
         required=False,
         selector=True,
-        query_params={'manufacturer_id': '$manufacturer'},
+        query_params={'manufacturer_id': '$manufacturer', 'purchase_id': '$purchase'},
         label=_('Order'),
-        help_text=_('Purchase order that created this subscription (optional).'),
+        help_text=_(
+            'Order that created this subscription (optional). If the order isn\'t known or '
+            'doesn\'t apply, just set Purchase above.'
+        ),
     )
     comments = CommentField()
 
@@ -1044,6 +1054,7 @@ class SubscriptionForm(NetBoxModelForm):
             'manufacturer',
             'subscription_id',
             'description',
+            'purchase',
             'order',
             'tags',
             name=_('Subscription'),
@@ -1056,6 +1067,7 @@ class SubscriptionForm(NetBoxModelForm):
             'manufacturer',
             'subscription_id',
             'description',
+            'purchase',
             'order',
             'comments',
             'tags',
@@ -1065,9 +1077,14 @@ class SubscriptionForm(NetBoxModelForm):
 class LicenseBundleForm(NetBoxModelForm):
     asset = DynamicModelChoiceField(
         queryset=Asset.objects.all(),
+        required=False,
         selector=True,
         query_params={'status__n': 'disposed'},
-        help_text=_('The device this bundle was purchased for.'),
+        help_text=_(
+            'The device this bundle was purchased for, if purchased per-device (e.g. Palo '
+            'Alto). Leave blank for a quantity pool bought against a purchase/order and shared '
+            'across many assets (e.g. Cisco NCS) — set Quantity to the pool size instead.'
+        ),
     )
     sku = DynamicModelChoiceField(
         queryset=LicenseSKU.objects.filter(license_kind=LicenseKindChoices.BUNDLE),
@@ -1079,16 +1096,27 @@ class LicenseBundleForm(NetBoxModelForm):
         },
         help_text=_('The commercial bundle SKU actually purchased (Bundle-type SKUs only).'),
     )
+    purchase = DynamicModelChoiceField(
+        queryset=Purchase.objects.all(),
+        required=False,
+        selector=True,
+        label=_('Purchase'),
+        help_text=_('Purchase this bundle was bought under (optional).'),
+    )
     order = DynamicModelChoiceField(
         queryset=Order.objects.all(),
         required=False,
         selector=True,
-        help_text=_('Purchase order this bundle was bought under (optional).'),
+        query_params={'purchase_id': '$purchase'},
+        help_text=_(
+            'Order this bundle was bought under (optional). If the order isn\'t known or '
+            'doesn\'t apply, just set Purchase above.'
+        ),
     )
     comments = CommentField()
 
     fieldsets = (
-        FieldSet('asset', 'sku', 'order', name=_('Bundle')),
+        FieldSet('asset', 'sku', 'purchase', 'order', name=_('Bundle')),
         FieldSet('start_date', 'end_date', name=_('Term')),
         FieldSet('quantity', 'do_not_renew', 'notes', 'tags', name=_('Details')),
     )
@@ -1098,6 +1126,7 @@ class LicenseBundleForm(NetBoxModelForm):
         fields = (
             'asset',
             'sku',
+            'purchase',
             'order',
             'start_date',
             'end_date',
@@ -1114,22 +1143,32 @@ class LicenseBundleForm(NetBoxModelForm):
 
 
 class AssetLicenseForm(NetBoxModelForm):
-    # Pick a subscription (recurring/entitlement-ID licensing) or an order
-    # (qty-based licensing bought under a PO, no entitlement ID) — whichever
-    # is set drives the asset and SKU dropdowns via server-side filters.
+    # Pick a subscription (recurring/entitlement-ID licensing), a bundle pool,
+    # or a purchase/order (qty-based licensing bought under a PO, no
+    # entitlement ID) — whichever is set drives the asset and SKU dropdowns
+    # via server-side filters.
     subscription = DynamicModelChoiceField(
         queryset=Subscription.objects.all(),
         required=False,
         selector=True,
         help_text=_('Subscription/entitlement this license is enrolled under, if any.'),
     )
+    purchase = DynamicModelChoiceField(
+        queryset=Purchase.objects.all(),
+        required=False,
+        selector=True,
+        label=_('Purchase'),
+        help_text=_('Purchase this license was bought under (optional).'),
+    )
     order = DynamicModelChoiceField(
         queryset=Order.objects.all(),
         required=False,
         selector=True,
+        query_params={'purchase_id': '$purchase'},
         help_text=_(
-            'Purchase order this license was bought under, for licenses with no '
-            'subscription/entitlement ID (e.g. a quantity of Cisco licenses).'
+            'Order this license was bought under, for licenses with no subscription/entitlement '
+            'ID (e.g. a quantity of Cisco licenses). If the order isn\'t known or doesn\'t apply, '
+            'just set Purchase above.'
         ),
     )
     bundle = DynamicModelChoiceField(
@@ -1139,8 +1178,9 @@ class AssetLicenseForm(NetBoxModelForm):
         query_params={'asset_id': '$asset'},
         label=_('Bundle'),
         help_text=_(
-            'If this feature license was part of a purchased bundle SKU, link the bundle '
-            'here so renewal budget is tracked on the bundle instead of this SKU.'
+            'Draw this license from a LicenseBundle — either one scoped to this asset (e.g. '
+            'Palo Alto) or a shared quantity pool (e.g. Cisco NCS) — so renewal budget and pool '
+            'consumption are tracked on the bundle instead of this SKU.'
         ),
     )
     asset = DynamicModelChoiceField(
@@ -1151,7 +1191,12 @@ class AssetLicenseForm(NetBoxModelForm):
             'order_id': '$order',
             'status__n': 'disposed',
         },
-        help_text=_('Filtered to the selected subscription\'s or order\'s manufacturer/assets, when set.'),
+        help_text=_(
+            'The device this license is assigned to — required even when the license is drawn '
+            'from a shared Subscription or pool Bundle, since this is the record of which device '
+            'is using one of those entitlements. Filtered to the selected subscription\'s or '
+            'order\'s manufacturer/assets, when set.'
+        ),
     )
     sku = DynamicModelChoiceField(
         queryset=LicenseSKU.objects.filter(license_kind=LicenseKindChoices.SUBSCRIPTION),
@@ -1171,7 +1216,7 @@ class AssetLicenseForm(NetBoxModelForm):
     comments = CommentField()
 
     fieldsets = (
-        FieldSet('subscription', 'order', 'bundle', 'asset', 'sku', name=_('License')),
+        FieldSet('subscription', 'purchase', 'order', 'bundle', 'asset', 'sku', name=_('License')),
         FieldSet('start_date', 'end_date', name=_('Term')),
         FieldSet('quantity', 'license_key', 'do_not_renew', 'notes', 'tags', name=_('Details')),
     )
@@ -1181,6 +1226,7 @@ class AssetLicenseForm(NetBoxModelForm):
         fields = (
             'asset',
             'subscription',
+            'purchase',
             'order',
             'bundle',
             'sku',
@@ -1201,10 +1247,14 @@ class AssetLicenseForm(NetBoxModelForm):
 
 class AssetLicenseBulkAssignForm(forms.Form):
     """
-    Form used to bulk-assign a license SKU (under a subscription or an order)
-    to many assets at once. The user picks the subscription/order, SKU, and
-    term dates, then selects assets from a filtered list. One AssetLicense
-    record is created per selected asset.
+    Form used to bulk-assign a license SKU (under a subscription, bundle, or
+    purchase/order) to many assets at once. The user picks the subscription/
+    bundle/purchase/order, SKU, and term dates, then selects assets from a
+    filtered list. One AssetLicense record is created per selected asset.
+
+    All fields accept GET-parameter prefill (e.g. a "+ Assign License" link
+    from a Subscription or LicenseBundle detail page can pre-select that
+    pool), so the common path is just picking assets + dates.
     """
     subscription = DynamicModelChoiceField(
         queryset=Subscription.objects.all(),
@@ -1212,11 +1262,26 @@ class AssetLicenseBulkAssignForm(forms.Form):
         selector=True,
         help_text=_('Subscription to assign the license under, if any.'),
     )
+    bundle = DynamicModelChoiceField(
+        queryset=LicenseBundle.objects.all(),
+        required=False,
+        selector=True,
+        label=_('Bundle'),
+        help_text=_('Bundle (asset-scoped or quantity pool) to draw this license from, if any.'),
+    )
+    purchase = DynamicModelChoiceField(
+        queryset=Purchase.objects.all(),
+        required=False,
+        selector=True,
+        label=_('Purchase'),
+        help_text=_('Purchase to assign the license under (optional).'),
+    )
     order = DynamicModelChoiceField(
         queryset=Order.objects.all(),
         required=False,
         selector=True,
-        help_text=_('Purchase order to assign the license under, for licenses with no subscription ID.'),
+        query_params={'purchase_id': '$purchase'},
+        help_text=_('Order to assign the license under, for licenses with no subscription ID.'),
     )
     sku = DynamicModelChoiceField(
         queryset=LicenseSKU.objects.all(),
@@ -1225,13 +1290,15 @@ class AssetLicenseBulkAssignForm(forms.Form):
     )
     start_date = forms.DateField(
         label=_('Start Date'),
+        required=False,
         widget=DatePicker(),
+        help_text=_('Leave blank to inherit the bundle\'s term, if any.'),
     )
     end_date = forms.DateField(
         label=_('End Date'),
         required=False,
         widget=DatePicker(),
-        help_text=_('Leave blank for open-ended.'),
+        help_text=_('Leave blank for open-ended, or to inherit the bundle\'s term.'),
     )
     quantity = forms.IntegerField(
         min_value=1,
@@ -1255,6 +1322,7 @@ class AssetLicenseBulkAssignForm(forms.Form):
     def clean(self):
         cleaned = super().clean()
         subscription = cleaned.get('subscription')
+        bundle = cleaned.get('bundle')
         order = cleaned.get('order')
         sku = cleaned.get('sku')
         start_date = cleaned.get('start_date')
@@ -1264,6 +1332,11 @@ class AssetLicenseBulkAssignForm(forms.Form):
             if subscription.manufacturer != sku.manufacturer:
                 raise forms.ValidationError(
                     _('Subscription manufacturer must match the license SKU manufacturer.')
+                )
+        if bundle and sku:
+            if bundle.sku.manufacturer != sku.manufacturer:
+                raise forms.ValidationError(
+                    _('Bundle SKU manufacturer must match the license SKU manufacturer.')
                 )
         if order and sku:
             if order.manufacturer != sku.manufacturer:
