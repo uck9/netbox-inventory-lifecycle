@@ -16,5 +16,5 @@ class AssetDeviceDecommissionView(generic.ObjectEditView):
     """
 
     queryset = Device.objects.all()
-    template_name = 'netbox_inventory/asset_decommission.html'
+    template_name = 'netbox_inventory/inc/asset_decommission.html'
     form = AssetDeviceDecommissionForm
