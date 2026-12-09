@@ -108,7 +108,7 @@ class LicenseSKUDeleteView(generic.ObjectDeleteView):
 
 @register_model_view(models.Subscription, 'list', path='', detail=False)
 class SubscriptionListView(generic.ObjectListView):
-    queryset = models.Subscription.objects.prefetch_related('manufacturer', 'order').annotate(
+    queryset = models.Subscription.objects.prefetch_related('manufacturer', 'order', 'purchase').annotate(
         license_count=Count('asset_licenses', distinct=True)
     )
     filterset = filtersets.SubscriptionFilterSet
@@ -177,7 +177,7 @@ class SubscriptionBulkDeleteView(generic.BulkDeleteView):
 @register_model_view(models.LicenseBundle, 'list', path='', detail=False)
 class LicenseBundleListView(generic.ObjectListView):
     queryset = models.LicenseBundle.objects.select_related(
-        'asset', 'sku', 'sku__manufacturer', 'order',
+        'asset', 'sku', 'sku__manufacturer', 'order', 'purchase',
     ).annotate(
         license_count=Count('asset_licenses', distinct=True)
     )
@@ -188,7 +188,7 @@ class LicenseBundleListView(generic.ObjectListView):
 
 @register_model_view(models.LicenseBundle)
 class LicenseBundleView(generic.ObjectView):
-    queryset = models.LicenseBundle.objects.select_related('asset', 'sku', 'sku__manufacturer', 'order')
+    queryset = models.LicenseBundle.objects.select_related('asset', 'sku', 'sku__manufacturer', 'order', 'purchase')
 
 
 @register_model_view(models.LicenseBundle, 'add', detail=False)
@@ -226,7 +226,7 @@ class LicenseBundleBulkDeleteView(generic.BulkDeleteView):
 class AssetLicenseListView(generic.ObjectListView):
     queryset = models.AssetLicense.objects.select_related(
         'asset', 'asset__device', 'asset__module__device', 'asset__inventoryitem__device',
-        'subscription', 'order', 'bundle', 'bundle__sku', 'sku', 'sku__manufacturer',
+        'subscription', 'order', 'purchase', 'bundle', 'bundle__sku', 'sku', 'sku__manufacturer',
     )
     filterset = filtersets.AssetLicenseFilterSet
     filterset_form = forms.AssetLicenseFilterForm
@@ -242,7 +242,7 @@ class AssetLicenseListView(generic.ObjectListView):
 @register_model_view(models.AssetLicense)
 class AssetLicenseView(generic.ObjectView):
     queryset = models.AssetLicense.objects.select_related(
-        'asset', 'subscription', 'order', 'bundle', 'bundle__sku', 'sku', 'sku__manufacturer'
+        'asset', 'subscription', 'order', 'purchase', 'bundle', 'bundle__sku', 'sku', 'sku__manufacturer'
     )
 
 
@@ -287,7 +287,7 @@ class AssetLicenseBulkAssignView(View):
     template_name = 'netbox_inventory/assetlicense_bulk_assign.html'
 
     def get(self, request):
-        form = forms.AssetLicenseBulkAssignForm()
+        form = forms.AssetLicenseBulkAssignForm(initial=request.GET)
         return render(request, self.template_name, {'form': form})
 
     def post(self, request):
@@ -296,6 +296,8 @@ class AssetLicenseBulkAssignView(View):
             return render(request, self.template_name, {'form': form})
 
         subscription = form.cleaned_data['subscription']
+        bundle = form.cleaned_data['bundle']
+        purchase = form.cleaned_data['purchase']
         order = form.cleaned_data['order']
         sku = form.cleaned_data['sku']
         start_date = form.cleaned_data['start_date']
@@ -314,6 +316,8 @@ class AssetLicenseBulkAssignView(View):
             obj = models.AssetLicense(
                 asset=a,
                 subscription=subscription,
+                bundle=bundle,
+                purchase=purchase,
                 order=order,
                 sku=sku,
                 start_date=start_date,
@@ -381,7 +385,7 @@ class AssetLicenseTabView(generic.ObjectView):
         qs = (
             models.AssetLicense.objects
             .filter(asset=instance)
-            .select_related('subscription', 'order', 'bundle', 'bundle__sku', 'sku', 'sku__manufacturer')
+            .select_related('subscription', 'order', 'purchase', 'bundle', 'bundle__sku', 'sku', 'sku__manufacturer')
             .order_by('sku__sku', 'start_date')
         )
         license_table = tables.AssetLicenseForAssetTable(qs)
@@ -395,7 +399,7 @@ class AssetLicenseTabView(generic.ObjectView):
         bundles = (
             models.LicenseBundle.objects
             .filter(asset=instance)
-            .select_related('sku', 'sku__manufacturer', 'order')
+            .select_related('sku', 'sku__manufacturer', 'order', 'purchase')
             .order_by('sku__sku', 'start_date')
         )
         return {
@@ -476,7 +480,7 @@ class DeviceLicenseTabView(generic.ObjectView):
         qs = (
             models.AssetLicense.objects
             .filter(asset=asset)
-            .select_related('subscription', 'order', 'bundle', 'bundle__sku', 'sku', 'sku__manufacturer')
+            .select_related('subscription', 'order', 'purchase', 'bundle', 'bundle__sku', 'sku', 'sku__manufacturer')
             .order_by('sku__sku', 'start_date')
         )
         license_table = tables.AssetLicenseForAssetTable(qs)
@@ -493,7 +497,7 @@ class DeviceLicenseTabView(generic.ObjectView):
         bundles = (
             models.LicenseBundle.objects
             .filter(asset=asset)
-            .select_related('sku', 'sku__manufacturer', 'order')
+            .select_related('sku', 'sku__manufacturer', 'order', 'purchase')
             .order_by('sku__sku', 'start_date')
         )
 

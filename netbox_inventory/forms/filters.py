@@ -857,13 +857,19 @@ class SubscriptionFilterForm(NetBoxModelFilterSetForm):
     model = Subscription
     fieldsets = (
         FieldSet('q', 'filter_id', 'tag'),
-        FieldSet('manufacturer_id', 'order_id', name='Subscription'),
+        FieldSet('manufacturer_id', 'purchase_id', 'order_id', name='Subscription'),
     )
     manufacturer_id = DynamicModelMultipleChoiceField(
         queryset=Manufacturer.objects.all(),
         required=False,
         selector=True,
         label='Manufacturer',
+    )
+    purchase_id = DynamicModelMultipleChoiceField(
+        queryset=Purchase.objects.all(),
+        required=False,
+        selector=True,
+        label='Purchase',
     )
     order_id = DynamicModelMultipleChoiceField(
         queryset=Order.objects.all(),
@@ -878,7 +884,7 @@ class LicenseBundleFilterForm(NetBoxModelFilterSetForm):
     model = LicenseBundle
     fieldsets = (
         FieldSet('q', 'filter_id', 'tag'),
-        FieldSet('asset_id', 'sku_id', 'order_id', 'do_not_renew', name='Bundle'),
+        FieldSet('asset_id', 'sku_id', 'purchase_id', 'order_id', 'is_pool', 'do_not_renew', name='Bundle'),
         FieldSet('is_active', 'is_expired', 'is_pending', name='Status'),
     )
     asset_id = DynamicModelMultipleChoiceField(
@@ -893,11 +899,22 @@ class LicenseBundleFilterForm(NetBoxModelFilterSetForm):
         selector=True,
         label='Bundle SKU',
     )
+    purchase_id = DynamicModelMultipleChoiceField(
+        queryset=Purchase.objects.all(),
+        required=False,
+        selector=True,
+        label='Purchase',
+    )
     order_id = DynamicModelMultipleChoiceField(
         queryset=Order.objects.all(),
         required=False,
         selector=True,
         label='Order',
+    )
+    is_pool = forms.NullBooleanField(
+        required=False,
+        label='Is a quantity pool (no single asset)',
+        widget=forms.Select(choices=BOOLEAN_WITH_BLANK_CHOICES),
     )
     do_not_renew = forms.NullBooleanField(
         required=False,
@@ -927,7 +944,7 @@ class AssetLicenseFilterForm(NetBoxModelFilterSetForm):
     fieldsets = (
         FieldSet('q', 'filter_id', 'tag'),
         FieldSet(
-            'manufacturer_id', 'subscription_id', 'order_id', 'bundle_id', 'sku_id', 'asset_id',
+            'manufacturer_id', 'subscription_id', 'purchase_id', 'order_id', 'bundle_id', 'sku_id', 'asset_id',
             'do_not_renew', name='License',
         ),
         FieldSet('start_date__gte', 'end_date__lte', 'end_date__lt', name='Dates'),
@@ -944,6 +961,12 @@ class AssetLicenseFilterForm(NetBoxModelFilterSetForm):
         required=False,
         selector=True,
         label='Subscription',
+    )
+    purchase_id = DynamicModelMultipleChoiceField(
+        queryset=Purchase.objects.all(),
+        required=False,
+        selector=True,
+        label='Purchase',
     )
     order_id = DynamicModelMultipleChoiceField(
         queryset=Order.objects.all(),

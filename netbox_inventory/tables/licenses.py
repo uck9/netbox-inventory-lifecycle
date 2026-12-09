@@ -139,6 +139,7 @@ class BundleColumn(tables.Column):
 class SubscriptionTable(NetBoxTable):
     subscription_id = tables.Column(linkify=True, verbose_name=_('Subscription ID'))
     manufacturer = tables.Column(linkify=True)
+    purchase = tables.Column(linkify=True)
     order = tables.Column(linkify=True)
     license_count = tables.Column(
         verbose_name=_('Licenses'),
@@ -151,13 +152,13 @@ class SubscriptionTable(NetBoxTable):
         model = Subscription
         fields = (
             'pk', 'id', 'subscription_id', 'description',
-            'order', 'license_count', 'manufacturer', 'tags', 'actions',
+            'purchase', 'order', 'license_count', 'manufacturer', 'tags', 'actions',
         )
         default_columns = ('subscription_id', 'description', 'order', 'license_count', 'manufacturer')
 
 
 class LicenseBundleTable(NetBoxTable):
-    asset = tables.Column(linkify=True)
+    asset = tables.Column(empty_values=())
     sku = LicenseSKUColumn(verbose_name=_('Bundle SKU'))
     manufacturer = tables.Column(
         accessor='sku__manufacturer',
@@ -165,6 +166,7 @@ class LicenseBundleTable(NetBoxTable):
         verbose_name=_('Manufacturer'),
         orderable=True,
     )
+    purchase = tables.Column(linkify=True)
     order = tables.Column(linkify=True)
     start_date = columns.DateColumn()
     end_date = columns.DateColumn()
@@ -177,21 +179,36 @@ class LicenseBundleTable(NetBoxTable):
         verbose_name=_('Feature Licenses'),
         orderable=False,
     )
+    consumed_quantity = tables.Column(
+        verbose_name=_('Consumed'),
+        orderable=False,
+    )
+    remaining_quantity = tables.Column(
+        verbose_name=_('Remaining'),
+        orderable=False,
+    )
     do_not_renew = columns.BooleanColumn(
         verbose_name=_('Do Not Renew'),
     )
     tags = columns.TagColumn()
     actions = columns.ActionsColumn(actions=('edit', 'delete'))
 
+    def render_asset(self, value, record):
+        if record.asset_id:
+            return format_html('<a href="{}">{}</a>', record.asset.get_absolute_url(), record.asset)
+        return format_html('<span class="text-muted">Pool (no asset)</span>')
+
     class Meta(NetBoxTable.Meta):
         model = LicenseBundle
         fields = (
-            'pk', 'id', 'asset', 'manufacturer', 'sku', 'order', 'start_date', 'end_date',
-            'quantity', 'status', 'license_count', 'do_not_renew', 'notes', 'tags', 'actions',
+            'pk', 'id', 'asset', 'manufacturer', 'sku', 'purchase', 'order', 'start_date', 'end_date',
+            'quantity', 'status', 'license_count', 'consumed_quantity', 'remaining_quantity',
+            'do_not_renew', 'notes', 'tags', 'actions',
         )
         default_columns = (
-            'asset', 'manufacturer', 'sku', 'order',
-            'start_date', 'end_date', 'quantity', 'status', 'license_count', 'do_not_renew',
+            'asset', 'manufacturer', 'sku', 'purchase', 'order',
+            'start_date', 'end_date', 'quantity', 'status', 'consumed_quantity', 'remaining_quantity',
+            'do_not_renew',
         )
 
 
@@ -204,6 +221,7 @@ class AssetLicenseTable(NetBoxTable):
         orderable=False,
     )
     subscription = SubscriptionColumn()
+    purchase = tables.Column(linkify=True)
     order = tables.Column(linkify=True)
     bundle = BundleColumn()
     sku = LicenseSKUColumn(verbose_name=_('License SKU'), show_name_tooltip=False)
@@ -235,8 +253,9 @@ class AssetLicenseTable(NetBoxTable):
     class Meta(NetBoxTable.Meta):
         model = AssetLicense
         fields = (
-            'pk', 'id', 'asset', 'device', 'manufacturer', 'subscription', 'order', 'bundle', 'sku', 'license_name',
-            'start_date', 'end_date', 'quantity', 'license_key', 'status', 'do_not_renew', 'notes', 'tags', 'actions',
+            'pk', 'id', 'asset', 'device', 'manufacturer', 'subscription', 'purchase', 'order', 'bundle', 'sku',
+            'license_name', 'start_date', 'end_date', 'quantity', 'license_key', 'status', 'do_not_renew', 'notes',
+            'tags', 'actions',
         )
         default_columns = (
             'asset', 'device', 'manufacturer', 'subscription', 'order', 'sku', 'license_name',
@@ -255,6 +274,7 @@ class AssetLicenseForAssetTable(NetBoxTable):
     )
     bundle = BundleColumn()
     subscription = SubscriptionColumn()
+    purchase = tables.Column(linkify=True)
     order = tables.Column(linkify=True)
     license_key = tables.Column(verbose_name=_('License Key'))
     start_date = columns.DateColumn()
@@ -272,8 +292,8 @@ class AssetLicenseForAssetTable(NetBoxTable):
     class Meta(NetBoxTable.Meta):
         model = AssetLicense
         fields = (
-            'pk', 'id', 'sku', 'license_name', 'bundle', 'subscription', 'order', 'start_date', 'end_date',
-            'quantity', 'license_key', 'status', 'do_not_renew', 'notes', 'actions',
+            'pk', 'id', 'sku', 'license_name', 'bundle', 'subscription', 'purchase', 'order', 'start_date',
+            'end_date', 'quantity', 'license_key', 'status', 'do_not_renew', 'notes', 'actions',
         )
         default_columns = (
             'sku', 'license_name', 'bundle', 'subscription', 'order',

@@ -1394,6 +1394,11 @@ class SubscriptionFilterSet(NetBoxModelFilterSet):
         queryset=Manufacturer.objects.all(),
         label=_('Manufacturer (ID)'),
     )
+    purchase_id = django_filters.ModelMultipleChoiceFilter(
+        field_name='purchase',
+        queryset=Purchase.objects.all(),
+        label=_('Purchase (ID)'),
+    )
     order_id = django_filters.ModelMultipleChoiceFilter(
         field_name='order',
         queryset=Order.objects.all(),
@@ -1403,7 +1408,7 @@ class SubscriptionFilterSet(NetBoxModelFilterSet):
 
     class Meta:
         model = Subscription
-        fields = ('id', 'manufacturer_id', 'order_id', 'subscription_id')
+        fields = ('id', 'manufacturer_id', 'purchase_id', 'order_id', 'subscription_id')
 
     def search(self, queryset, name, value):
         if not value.strip():
@@ -1431,6 +1436,7 @@ class LicenseBundleFilterSet(NetBoxModelFilterSet):
     asset_id = django_filters.ModelMultipleChoiceFilter(
         field_name='asset',
         queryset=Asset.objects.all(),
+        method='filter_asset',
         label=_('Asset (ID)'),
     )
     sku_id = django_filters.ModelMultipleChoiceFilter(
@@ -1438,10 +1444,20 @@ class LicenseBundleFilterSet(NetBoxModelFilterSet):
         queryset=LicenseSKU.objects.all(),
         label=_('Bundle SKU (ID)'),
     )
+    purchase_id = django_filters.ModelMultipleChoiceFilter(
+        field_name='purchase',
+        queryset=Purchase.objects.all(),
+        label=_('Purchase (ID)'),
+    )
     order_id = django_filters.ModelMultipleChoiceFilter(
         field_name='order',
         queryset=Order.objects.all(),
         label=_('Order (ID)'),
+    )
+    is_pool = django_filters.BooleanFilter(
+        field_name='asset',
+        lookup_expr='isnull',
+        label=_('Is a quantity pool (no single asset)'),
     )
     is_active = django_filters.BooleanFilter(
         method='filter_is_active',
@@ -1459,7 +1475,18 @@ class LicenseBundleFilterSet(NetBoxModelFilterSet):
 
     class Meta:
         model = LicenseBundle
-        fields = ('id', 'asset_id', 'sku_id', 'order_id', 'start_date', 'end_date', 'do_not_renew')
+        fields = ('id', 'asset_id', 'sku_id', 'purchase_id', 'order_id', 'start_date', 'end_date', 'do_not_renew')
+
+    def filter_asset(self, queryset, name, value):
+        """
+        Asset-id filter also includes pool bundles (asset is blank) when
+        anything is selected — a pool is implicitly available to any asset,
+        so it should surface wherever a specific asset's bundles are looked
+        up (e.g. the AssetLicense form's bundle picker).
+        """
+        if not value:
+            return queryset
+        return queryset.filter(Q(asset__in=value) | Q(asset__isnull=True))
 
     def search(self, queryset, name, value):
         if not value.strip():
@@ -1499,6 +1526,11 @@ class AssetLicenseFilterSet(NetBoxModelFilterSet):
         queryset=Subscription.objects.all(),
         label=_('Subscription (ID)'),
     )
+    purchase_id = django_filters.ModelMultipleChoiceFilter(
+        field_name='purchase',
+        queryset=Purchase.objects.all(),
+        label=_('Purchase (ID)'),
+    )
     order_id = django_filters.ModelMultipleChoiceFilter(
         field_name='order',
         queryset=Order.objects.all(),
@@ -1536,8 +1568,8 @@ class AssetLicenseFilterSet(NetBoxModelFilterSet):
     class Meta:
         model = AssetLicense
         fields = (
-            'id', 'asset_id', 'subscription_id', 'order_id', 'bundle_id', 'sku_id', 'manufacturer_id',
-            'start_date', 'end_date', 'do_not_renew',
+            'id', 'asset_id', 'subscription_id', 'purchase_id', 'order_id', 'bundle_id', 'sku_id',
+            'manufacturer_id', 'start_date', 'end_date', 'do_not_renew',
         )
 
     def search(self, queryset, name, value):

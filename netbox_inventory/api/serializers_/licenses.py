@@ -3,7 +3,7 @@ from rest_framework import serializers
 from dcim.api.serializers import ManufacturerSerializer
 from netbox.api.serializers import NetBoxModelSerializer
 
-from netbox_inventory.models import AssetLicense, LicenseBundle, LicenseSKU, Order, Subscription
+from netbox_inventory.models import AssetLicense, LicenseBundle, LicenseSKU, Order, Purchase, Subscription
 from netbox_inventory.models.assets import Asset
 
 __all__ = (
@@ -43,6 +43,20 @@ def _serialize_order(order, context):
     }
 
 
+def _serialize_purchase(purchase, context):
+    """Lightweight purchase representation (avoids importing PurchaseSerializer which causes circular refs)."""
+    if purchase is None:
+        return None
+    return {
+        "id": purchase.pk,
+        "url": context["request"].build_absolute_uri(
+            f"/api/plugins/inventory/purchases/{purchase.pk}/"
+        ) if "request" in context else None,
+        "display": str(purchase),
+        "name": purchase.name,
+    }
+
+
 class _NestedAssetSerializer(NetBoxModelSerializer):
     """Minimal nested asset representation — avoids circular import with AssetSerializer."""
 
@@ -57,6 +71,14 @@ class SubscriptionSerializer(NetBoxModelSerializer):
         view_name='plugins-api:netbox_inventory-api:subscription-detail'
     )
     manufacturer = ManufacturerSerializer(nested=True)
+    purchase = serializers.SerializerMethodField(read_only=True)
+    purchase_id = serializers.PrimaryKeyRelatedField(
+        source='purchase',
+        queryset=Purchase.objects.all(),
+        required=False,
+        allow_null=True,
+        write_only=True,
+    )
     order = serializers.SerializerMethodField(read_only=True)
     order_id = serializers.PrimaryKeyRelatedField(
         source='order',
@@ -74,6 +96,7 @@ class SubscriptionSerializer(NetBoxModelSerializer):
             "manufacturer",
             "subscription_id",
             "description",
+            "purchase", "purchase_id",
             "order", "order_id",
             "license_count",
             "comments",
@@ -86,22 +109,35 @@ class SubscriptionSerializer(NetBoxModelSerializer):
     def get_order(self, obj):
         return _serialize_order(obj.order, self.context)
 
+    def get_purchase(self, obj):
+        return _serialize_purchase(obj.purchase, self.context)
+
 
 class LicenseBundleSerializer(NetBoxModelSerializer):
     url = serializers.HyperlinkedIdentityField(
         view_name='plugins-api:netbox_inventory-api:licensebundle-detail'
     )
-    asset = _NestedAssetSerializer(nested=True, read_only=True)
+    asset = _NestedAssetSerializer(nested=True, read_only=True, allow_null=True)
     sku = LicenseSKUSerializer(nested=True, read_only=True)
+    purchase = serializers.SerializerMethodField(read_only=True)
     order = serializers.SerializerMethodField(read_only=True)
     asset_id = serializers.PrimaryKeyRelatedField(
         source='asset',
         queryset=Asset.objects.all(),
+        required=False,
+        allow_null=True,
         write_only=True,
     )
     sku_id = serializers.PrimaryKeyRelatedField(
         source='sku',
         queryset=LicenseSKU.objects.all(),
+        write_only=True,
+    )
+    purchase_id = serializers.PrimaryKeyRelatedField(
+        source='purchase',
+        queryset=Purchase.objects.all(),
+        required=False,
+        allow_null=True,
         write_only=True,
     )
     order_id = serializers.PrimaryKeyRelatedField(
@@ -115,17 +151,20 @@ class LicenseBundleSerializer(NetBoxModelSerializer):
     status = serializers.CharField(source='status_label', read_only=True)
     is_active = serializers.BooleanField(read_only=True)
     is_expired = serializers.BooleanField(read_only=True)
+    is_pool = serializers.BooleanField(read_only=True)
+    consumed_quantity = serializers.IntegerField(read_only=True, allow_null=True)
+    remaining_quantity = serializers.IntegerField(read_only=True, allow_null=True)
     days_until_expiry = serializers.IntegerField(read_only=True, allow_null=True)
 
     class Meta:
         model = LicenseBundle
         fields = (
             "id", "url", "display",
-            "asset_id", "sku_id", "order_id",
-            "asset", "sku", "order",
+            "asset_id", "sku_id", "purchase_id", "order_id",
+            "asset", "sku", "purchase", "order",
             "start_date", "end_date", "quantity",
-            "status", "is_active", "is_expired", "days_until_expiry",
-            "license_count", "do_not_renew",
+            "status", "is_active", "is_expired", "is_pool", "days_until_expiry",
+            "license_count", "consumed_quantity", "remaining_quantity", "do_not_renew",
             "notes", "comments",
             "tags", "custom_fields", "created", "last_updated",
         )
@@ -135,6 +174,9 @@ class LicenseBundleSerializer(NetBoxModelSerializer):
 
     def get_order(self, obj):
         return _serialize_order(obj.order, self.context)
+
+    def get_purchase(self, obj):
+        return _serialize_purchase(obj.purchase, self.context)
 
 
 class AssetLicenseSerializer(NetBoxModelSerializer):
@@ -150,6 +192,7 @@ class AssetLicenseSerializer(NetBoxModelSerializer):
     sku = LicenseSKUSerializer(nested=True, read_only=True)
     # Lightweight order representation (avoids importing OrderSerializer which causes circular refs)
     order = serializers.SerializerMethodField(read_only=True)
+    purchase = serializers.SerializerMethodField(read_only=True)
     # Write: accept PKs directly (use _id suffix — DRF resolves source automatically)
     asset_id = serializers.PrimaryKeyRelatedField(
         source='asset',
@@ -159,6 +202,13 @@ class AssetLicenseSerializer(NetBoxModelSerializer):
     subscription_id = serializers.PrimaryKeyRelatedField(
         source='subscription',
         queryset=Subscription.objects.all(),
+        required=False,
+        allow_null=True,
+        write_only=True,
+    )
+    purchase_id = serializers.PrimaryKeyRelatedField(
+        source='purchase',
+        queryset=Purchase.objects.all(),
         required=False,
         allow_null=True,
         write_only=True,
@@ -193,9 +243,9 @@ class AssetLicenseSerializer(NetBoxModelSerializer):
         fields = (
             "id", "url", "display",
             # write-only FK fields
-            "asset_id", "subscription_id", "order_id", "bundle_id", "sku_id",
+            "asset_id", "subscription_id", "purchase_id", "order_id", "bundle_id", "sku_id",
             # read nested representations
-            "asset", "subscription", "order", "bundle", "sku",
+            "asset", "subscription", "purchase", "order", "bundle", "sku",
             # dates & quantities
             "start_date", "end_date", "quantity", "license_key",
             # computed
@@ -212,3 +262,6 @@ class AssetLicenseSerializer(NetBoxModelSerializer):
 
     def get_order(self, obj):
         return _serialize_order(obj.order, self.context)
+
+    def get_purchase(self, obj):
+        return _serialize_purchase(obj.purchase, self.context)

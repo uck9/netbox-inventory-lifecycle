@@ -21,6 +21,10 @@
             <td>{{ object.description|placeholder }}</td>
           </tr>
           <tr>
+            <th scope="row">Purchase</th>
+            <td>{{ object.purchase|linkify|placeholder }}</td>
+          </tr>
+          <tr>
             <th scope="row">Order</th>
             <td>{{ object.order|linkify|placeholder }}</td>
           </tr>
@@ -50,6 +54,10 @@
           Asset Licenses
           {% if perms.netbox_inventory.add_assetlicense %}
             <div class="card-actions">
+              <a href="{% url 'plugins:netbox_inventory:assetlicense_bulk_assign' %}?subscription={{ object.pk }}"
+                 class="btn btn-ghost-primary btn-sm">
+                <i class="mdi mdi-playlist-plus" aria-hidden="true"></i> Assign to Assets
+              </a>
               <a href="{% url 'plugins:netbox_inventory:assetlicense_add' %}?subscription={{ object.pk }}&return_url={{ object.get_absolute_url }}"
                  class="btn btn-ghost-primary btn-sm">
                 <i class="mdi mdi-plus-thick" aria-hidden="true"></i> Add License
